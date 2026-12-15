@@ -18,6 +18,36 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Prepare project source files
+        shell: bash
+        run: |
+          if [ ! -f "package.json" ]; then
+            ZIP_FILE="$(find . -maxdepth 2 -name '*.zip' -type f | head -n 1)"
+            if [ -n "$ZIP_FILE" ]; then
+              echo "Extracting $ZIP_FILE..."
+              unzip -oq "$ZIP_FILE" -d _extracted_src
+            fi
+            PKG_PATH="$(find . -maxdepth 4 -name 'package.json' -not -path './node_modules/*' | head -n 1)"
+            if [ -z "$PKG_PATH" ]; then
+              echo "ERROR: package.json not found! Upload battle-of-bondhu-source.zip (from Settings -> Profile & ZIP -> Download ZIP) or all extracted project files into this repository."
+              exit 1
+            fi
+            SRC_DIR="$(dirname "$PKG_PATH")"
+            if [ "$SRC_DIR" != "." ]; then
+              echo "Moving project files from $SRC_DIR to workspace root..."
+              shopt -s dotglob nullglob
+              for item in "$SRC_DIR"/*; do
+                base="$(basename "$item")"
+                if [ "$base" = ".github" ] || [ "$base" = ".git" ]; then
+                  continue
+                fi
+                rm -rf "./$base"
+                mv "$item" "./$base"
+              done
+              rm -rf _extracted_src
+            fi
+          fi
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
